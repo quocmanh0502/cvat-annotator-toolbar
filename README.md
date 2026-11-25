@@ -1,0 +1,127 @@
+# CVAT Annotator Toolbar
+
+Thanh công cụ gắn vào **thanh tiêu đề CVAT** giúp người gán nhãn làm nhanh và đúng guideline hơn:
+
+| Mục | Khi nào hiện | Làm gì | Cần server? |
+|---|---|---|---|
+| ☑ **Điểm trắng** | trang có point cloud 3D | tắt màu riêng từng điểm (`vertexColors`), tô điểm `#FFFFFF`; bỏ tick trả lại màu gốc | không |
+| **Cỡ điểm ×** | trang có point cloud 3D | phóng to điểm 1–10 lần (1 = cỡ gốc của CVAT) | không |
+| ☑ **Vòng (m)** `30,40,50` | trang có point cloud 3D | vẽ vòng bán kính quanh tâm lidar trên mặt đất (xanh lá < cam < đỏ) để vẽ đúng giới hạn khoảng cách | không |
+| **Lên backlog** | luôn | viết tự do → AI soạn theo mẫu của team → kiểm tra → ghi vào `problem-backlog-tuan-N.md` và push lên repo team | **có** |
+
+Ba mục đầu chạy hoàn toàn trong trình duyệt và **chỉ đổi cách hiển thị trên máy bạn**: không sửa dữ liệu, annotation hay server CVAT.
+Đã chạy trên CVAT 2.76 (cvat.edufun.ai) và kiểm theo mã CVAT 2.82.
+
+---
+
+## 1. Tích hợp nhanh: chỉ các mục hiển thị 3D (5 phút, không cần server)
+
+1. Cài tiện ích **[Tampermonkey](https://www.tampermonkey.net/)** cho Chrome hoặc Edge.
+2. Mở `chrome://extensions` (Edge: `edge://extensions`) → bật **Developer mode** → Tampermonkey → **Details** → bật **Allow User Scripts**.
+   Thiếu bước này Chrome chặn mọi userscript (menu Tampermonkey hiện dải xanh "Please enable Allow User Scripts").
+3. Tampermonkey → **Create a new script** → xoá nội dung mẫu → dán toàn bộ [`userscript/cvat-annotator-toolbar.user.js`](userscript/cvat-annotator-toolbar.user.js) → **Ctrl+S**.
+4. **CVAT của bạn không phải `cvat.edufun.ai` hay `localhost:8080`?** Thêm một dòng `@match` ở đầu script, ví dụ:
+   ```js
+   // @match        https://cvat.ten-cong-ty.com/*
+   ```
+5. Mở một job 3D và tải lại bằng **Ctrl+Shift+R**. Thanh công cụ nằm trên thanh tiêu đề CVAT, cạnh icon GitHub.
+
+> Script cần chạy **trước khi CVAT tải** (`@run-at document-start`) để bắt được scene 3D và shader điểm.
+> Mở job mà chưa thấy các mục 3D thì tải lại trang.
+
+## 2. Tích hợp "Lên backlog" (cần server trên máy)
+
+Yêu cầu: **Python 3.10+**, **git** đã đăng nhập GitHub bằng tài khoản **có quyền push** vào repo backlog của team,
+và một **API key OpenAI**. Không cần cài thêm thư viện Python nào.
+
+```bash
+git clone https://github.com/quocmanh0502/cvat-annotator-toolbar.git
+cd cvat-annotator-toolbar
+```
+
+**Đặt API key OpenAI** — một lần, trong biến môi trường. **Không bao giờ dán key vào code hay commit lên git.**
+```powershell
+# Windows (PowerShell)
+[Environment]::SetEnvironmentVariable('OPENAI_API_KEY','<key của bạn>','User')
+```
+```bash
+# macOS / Linux
+echo 'export OPENAI_API_KEY="<key của bạn>"' >> ~/.bashrc && source ~/.bashrc
+```
+
+**Trỏ tới repo backlog của team** (mặc định là repo `AI20K-Build-Phase-Cohort-5/A-018`; team khác thì đặt biến này):
+```powershell
+$env:BACKLOG_REPO_URL = "https://github.com/<org>/<repo>.git"
+```
+
+**Chạy server** và để cửa sổ chạy suốt:
+```powershell
+$env:PYTHONUTF8 = 1; python server/server.py
+```
+Thấy `Server Kiểm QC: http://127.0.0.1:5055` là được (kiểm tra: mở http://127.0.0.1:5055/health).
+Lần đầu bấm **Lên backlog**, Tampermonkey hỏi quyền kết nối `127.0.0.1` → chọn **Always allow**.
+
+Kiểm tra quyền push (cần GitHub CLI): `gh api repos/<org>/<repo> --jq .permissions.push` → `true`.
+
+### Biến môi trường
+
+| Biến | Mặc định | Ý nghĩa |
+|---|---|---|
+| `OPENAI_API_KEY` | — (bắt buộc) | key OpenAI. Trên Windows server đọc cả biến **User**, nên đổi key không cần mở cửa sổ mới |
+| `OPENAI_MODEL` | `gpt-4.1-mini` | model soạn nháp |
+| `BACKLOG_REPO_URL` | repo A-018 | repo chứa `problem-backlog-tuan-N.md` |
+| `BACKLOG_REPO_DIR` | `work/team_repos/<tên repo>` | nơi clone repo team |
+| `BACKLOG_FILE` | file tuần mới nhất | ép ghi vào một file cụ thể |
+| `CVAT_URL` | `https://cvat.edufun.ai` | link mặc định nếu trang không gửi |
+
+## 3. Lên backlog ghi như thế nào
+
+Repo team chia backlog theo tuần: `problem-backlog-tuan-1.md`, `problem-backlog-tuan-2.md`, ...
+
+- Ghi vào file tuần **mới nhất** (số tuần lớn nhất). Sang tuần mới, team chỉ cần tạo file tuần đó (có bảng **Danh sách**).
+- Mã **đánh lại theo tuần**: số `P-XXX` lớn nhất **trong file tuần đó** + 1 (tuần mới bắt đầu `P-001`).
+  Mã được lấy **sau khi `git pull`**, nên hai người ghi cùng lúc không trùng; push bị từ chối thì tự pull và thử lại.
+- Thêm **1 dòng cuối bảng Danh sách** và **mục chi tiết ở cuối file** (tăng dần, ngăn bằng `---`):
+  Loại · Mục guideline · Người phát hiện · Job/frame · Ảnh · Mô tả · Sai số cho phép · Các cách hiểu · Câu hỏi · Xử lý tạm · Trạng thái `🔴 Mở`.
+- **Kiểm tra trước khi ghi** (bằng quy tắc, không phụ thuộc AI): đủ trường, loại hợp lệ, "Guideline mơ hồ" có ≥ 2 cách hiểu,
+  link đúng dạng, không có ký tự `|` làm vỡ bảng, **không trùng** mục đã có ở mọi tuần (báo kèm tuần, vd. `P-012 (tuan-2)`).
+- Người phát hiện, link job/frame và tên ảnh lấy từ **phiên đăng nhập CVAT trên trình duyệt** — không cần mật khẩu CVAT.
+- Luôn có bước **xem trước và sửa** từng trường; bấm "Kiểm tra, ghi và push" mới tạo **commit thật trên `main`** của repo team, mang tên bạn.
+
+## 4. Cấu trúc
+
+```text
+userscript/cvat-annotator-toolbar.user.js   # dán vào Tampermonkey
+server/server.py                            # server local cho "Lên backlog" (127.0.0.1:5055, chỉ nghe trên máy)
+server/backlog.py                           # soạn (OpenAI) + kiểm tra + git pull/commit/push
+templates/problem-backlog.md                # mẫu, chỉ dùng khi repo team còn trống
+tests/test_userscript.js                    # tự kiểm userscript với three.js / WebGL giả
+work/                                       # không commit: bản clone repo team
+```
+
+## 5. Kiểm tra
+
+```bash
+python server/backlog.py                                          # -> cvat_backlog selftest OK
+node tests/test_userscript.js userscript/cvat-annotator-toolbar.user.js
+```
+
+## 6. Gỡ rối
+
+| Triệu chứng | Cách xử lý |
+|---|---|
+| Không thấy thanh công cụ | bật **Allow User Scripts**; script đang bật; có `@match` đúng tên miền; Ctrl+Shift+R |
+| Thấy "Lên backlog" nhưng không có các mục 3D | trang chưa có point cloud, hoặc script chạy trễ → Ctrl+Shift+R. Console (F12): `__kqcApplyWhite(true)` > 0 là đã bắt được scene |
+| Cỡ điểm không đổi | Console phải có dòng `[kiem-qc] đã patch shader điểm`; không có thì tải lại trang |
+| "không gọi được server" | chưa chạy `python server/server.py`, hoặc chưa cho phép Tampermonkey kết nối `127.0.0.1` |
+| "OpenAI từ chối (... expired_secret_key)" | key hết hạn/bị thu hồi: tạo key mới, đặt lại `OPENAI_API_KEY`, chạy lại server |
+| "push thất bại" | tài khoản git trên máy không có quyền push vào repo team |
+| Vòng bán kính lệch | point cloud phải ở hệ toạ độ lidar (tâm = 0,0,0); bán kính theo đơn vị của file (thường là mét) |
+
+## 7. Cách hoạt động (cho người muốn sửa)
+
+- **Điểm trắng / Vòng:** three.js trong CVAT báo mỗi scene mới qua hook `__THREE_DEVTOOLS__`; script chỉ **đọc** scene,
+  đổi material của đám điểm và gắn thêm vòng (con của đám điểm, không nhận click). Phần này chèn vào trang bằng `<script>`
+  vì Tampermonkey (Manifest V3) chạy userscript ở "thế giới" JS tách biệt với trang.
+- **Cỡ điểm:** sửa shader điểm của three.js (`gl_PointSize = size` → `size * uKqcMul`) trước khi CVAT biên dịch.
+- **Lên backlog:** userscript gọi server local bằng `GM_xmlhttpRequest` (không bị chặn mixed content khi CVAT chạy https).
