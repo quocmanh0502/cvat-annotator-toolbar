@@ -1,4 +1,4 @@
-"""Server local cho userscript "CVAT - Kiểm QC" (chỉ phần Lên backlog; Điểm trắng / Cỡ điểm / Vòng bán kính chạy
+"""Server local cho userscript "CVAT Annotator Toolbar" (chỉ phần Lên backlog; Điểm trắng / Cỡ điểm / Vòng bán kính chạy
 hoàn toàn trong trình duyệt, không cần server).
 
     python server/server.py                 # nghe ở http://127.0.0.1:5055
@@ -65,7 +65,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--port", type=int, default=5055)
     a = ap.parse_args()
-    print(f"Server Kiểm QC: http://127.0.0.1:{a.port}  (repo backlog: {backlog.REPO_URL})")
+    print(f"Server CVAT Annotator Toolbar: http://127.0.0.1:{a.port}  (repo backlog: {backlog.REPO_URL})")
     HTTPServer(("127.0.0.1", a.port), Handler).serve_forever()  # chỉ nghe trên máy này
 
 

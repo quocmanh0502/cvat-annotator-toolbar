@@ -13,7 +13,7 @@
   // ---------- 1. Điểm trắng: chạy TRONG TRANG (cùng "thế giới" JS với three.js của CVAT).
   // Tampermonkey MV3 chạy userscript có @grant ở thế giới tách biệt: gắn hook từ đây thì three.js không thấy.
   // Nên chèn hàm pageMain vào trang bằng <script>; hai bên nói chuyện qua thuộc tính trên <html> (DOM thì dùng chung):
-  //   data-kqc-white="1|0"  (userscript -> trang: bật/tắt)     data-kqc-points="<n>"  (trang -> userscript: số đám điểm)
+  //   data-cat-white="1|0"  (userscript -> trang: bật/tắt)     data-cat-points="<n>"  (trang -> userscript: số đám điểm)
   function pageMain() {
     const root = document.documentElement;
     const WHITE = 0xffffff;
@@ -30,37 +30,37 @@
         const sc = ref.deref();
         if (!sc) continue;
         sc.traverse((obj) => {
-          if (!obj.isPoints || !obj.material || obj.userData.kqcRing) return;   // vòng bán kính: giữ màu riêng
+          if (!obj.isPoints || !obj.material || obj.userData.catRing) return;   // vòng bán kính: giữ màu riêng
           points++;
           rings(obj);
           for (const m of [].concat(obj.material)) {
             if (!m.color) continue;
             if (on) {
-              if (!m.userData.kqcOrig) m.userData.kqcOrig = { vc: m.vertexColors, color: m.color.getHex() };
+              if (!m.userData.catOrig) m.userData.catOrig = { vc: m.vertexColors, color: m.color.getHex() };
               if (m.vertexColors !== false || m.color.getHex() !== WHITE) {
                 m.vertexColors = false; m.color.setHex(WHITE); m.needsUpdate = true;
               }
-            } else if (m.userData.kqcOrig) {
-              m.vertexColors = m.userData.kqcOrig.vc; m.color.setHex(m.userData.kqcOrig.color); m.needsUpdate = true;
-              delete m.userData.kqcOrig;
+            } else if (m.userData.catOrig) {
+              m.vertexColors = m.userData.catOrig.vc; m.color.setHex(m.userData.catOrig.color); m.needsUpdate = true;
+              delete m.userData.catOrig;
             }
           }
         });
       }
       return points;
     }
-    window.__kqcApplyWhite = applyWhite;  // Console: __kqcApplyWhite(true) -> số đám điểm đã xử lý
+    window.__catApplyWhite = applyWhite;  // Console: __catApplyWhite(true) -> số đám điểm đã xử lý
 
     // Vòng bán kính quanh tâm lidar (guideline: chỉ vẽ object trong 30/40/50 m). Vòng là CON của đám điểm của frame:
     // cùng hệ toạ độ lidar (tâm = gốc 0,0,0), tự mất/tạo lại khi đổi frame. three.js nằm trong bundle nén của CVAT nên
     // mượn constructor (Points, BufferGeometry, BufferAttribute, PointsMaterial) từ chính đám điểm đó.
     const RING_COLORS = [0x2fbf71, 0xff8a3d, 0xe5484d, 0x8b5cf6];   // theo bán kính tăng dần: xanh lá, cam, đỏ, tím
     function rings(points) {
-      const want = root.dataset.kqcRings === "1"
-        ? (root.dataset.kqcRadii || "").split(",").map(Number).filter((r) => r > 0 && r <= 500).sort((a, b) => a - b) : [];
+      const want = root.dataset.catRings === "1"
+        ? (root.dataset.catRadii || "").split(",").map(Number).filter((r) => r > 0 && r <= 500).sort((a, b) => a - b) : [];
       const key = want.join(",");
-      const old = points.children.filter((c) => c.userData.kqcRing);
-      if (old.length && old[0].userData.kqcRing === key) return;          // đã vẽ đúng bộ bán kính này
+      const old = points.children.filter((c) => c.userData.catRing);
+      if (old.length && old[0].userData.catRing === key) return;          // đã vẽ đúng bộ bán kính này
       for (const c of old) { points.remove(c); c.geometry.dispose(); c.material.dispose(); }
       if (!want.length) return;
       const pos = points.geometry.getAttribute("position");
@@ -83,23 +83,23 @@
         geo.setAttribute("position", new Attr(arr, 3));
         const mat = new Mat({ size: 2, sizeAttenuation: false, color: RING_COLORS[Math.min(k, RING_COLORS.length - 1)] });
         const ring = new Pts(geo, mat);
-        ring.userData.kqcRing = key;
+        ring.userData.catRing = key;
         ring.raycast = () => {};                                            // CVAT click/chọn không trúng vòng
         points.add(ring);
       });
     }
 
-    // Cỡ điểm (tích hợp từ "CVAT point cloud boost"): nhân gl_PointSize trong shader điểm của three.js với uniform uKqcMul.
+    // Cỡ điểm (tích hợp từ "CVAT point cloud boost"): nhân gl_PointSize trong shader điểm của three.js với uniform uCatMul.
     // Phải patch WebGL TRƯỚC khi CVAT biên dịch shader -> chạy từ document-start.
-    let mul = parseFloat(root.dataset.kqcSize) || 1;
+    let mul = parseFloat(root.dataset.catSize) || 1;
     function patchGL(proto) {
       const origSource = proto.shaderSource;
       proto.shaderSource = function (shader, src) {
-        if (typeof src === "string" && /gl_PointSize\s*=\s*size\s*;/.test(src) && !/uKqcMul/.test(src)) {
-          src = src.replace(/void\s+main\s*\(/, "uniform float uKqcMul;\nvoid main(")
-            .replace(/gl_PointSize\s*=\s*size\s*;/, "gl_PointSize = size * uKqcMul;");
-          root.dataset.kqcSizePatched = "1";
-          console.log("[kiem-qc] đã patch shader điểm (cỡ điểm)");
+        if (typeof src === "string" && /gl_PointSize\s*=\s*size\s*;/.test(src) && !/uCatMul/.test(src)) {
+          src = src.replace(/void\s+main\s*\(/, "uniform float uCatMul;\nvoid main(")
+            .replace(/gl_PointSize\s*=\s*size\s*;/, "gl_PointSize = size * uCatMul;");
+          root.dataset.catSizePatched = "1";
+          console.log("[cvat-toolbar] đã patch shader điểm (cỡ điểm)");
         }
         return origSource.call(this, shader, src);
       };
@@ -109,7 +109,7 @@
         const prog = gl.getParameter(gl.CURRENT_PROGRAM);
         if (!prog) return;
         let loc = locs.get(prog);
-        if (loc === undefined) { loc = gl.getUniformLocation(prog, "uKqcMul") || false; locs.set(prog, loc); }
+        if (loc === undefined) { loc = gl.getUniformLocation(prog, "uCatMul") || false; locs.set(prog, loc); }
         if (loc) gl.uniform1f(loc, mul);
       };
       for (const name of ["drawArrays", "drawElements", "drawArraysInstanced", "drawElementsInstanced"]) {
@@ -126,13 +126,13 @@
 
     // CVAT tạo đám điểm mới mỗi lần đổi frame -> áp lại định kỳ; đọc cỡ điểm mới nhất từ thanh trượt
     setInterval(() => {
-      mul = parseFloat(root.dataset.kqcSize) || 1;
-      root.dataset.kqcPoints = String(applyWhite(root.dataset.kqcWhite === "1"));
+      mul = parseFloat(root.dataset.catSize) || 1;
+      root.dataset.catPoints = String(applyWhite(root.dataset.catWhite === "1"));
     }, 500);
   }
   // báo cỡ điểm đã nhớ NGAY từ đầu, để những lần vẽ đầu tiên đã dùng đúng cỡ
-  try { document.documentElement.dataset.kqcSize = localStorage.getItem("kiemqc_point_size") || "3"; } catch (e) { document.documentElement.dataset.kqcSize = "3"; }
-  try { document.documentElement.dataset.kqcRadii = localStorage.getItem("kiemqc_radii") || "30,40,50"; } catch (e) { document.documentElement.dataset.kqcRadii = "30,40,50"; }
+  try { document.documentElement.dataset.catSize = localStorage.getItem("cvat_toolbar_point_size") || "3"; } catch (e) { document.documentElement.dataset.catSize = "3"; }
+  try { document.documentElement.dataset.catRadii = localStorage.getItem("cvat_toolbar_radii") || "30,40,50"; } catch (e) { document.documentElement.dataset.catRadii = "30,40,50"; }
   const s = document.createElement("script");
   s.textContent = `(${pageMain.toString()})();`;
   (document.head || document.documentElement).appendChild(s);   // chạy ngay, trước bundle của CVAT (@run-at document-start)
@@ -212,19 +212,19 @@
     whiteLbl.title = "Point cloud 3D: tắt màu riêng từng điểm (vertexColors) và tô toàn bộ điểm màu trắng #FFFFFF";
     const whiteChk = el("input");
     whiteChk.type = "checkbox";
-    whiteChk.checked = store.get("kiemqc_white_points") === "1";
+    whiteChk.checked = store.get("cvat_toolbar_white_points") === "1";
     whiteLbl.append(whiteChk, document.createTextNode("Điểm trắng"));
     // thanh trượt cỡ điểm: 1 = cỡ gốc của CVAT
     const sizeLbl = el("label", "display:none;align-items:center;gap:4px");
     sizeLbl.title = "Phóng to điểm của point cloud 3D (1 = cỡ gốc). Chỉ đổi cách hiển thị, không đổi dữ liệu";
     const sizeIn = el("input", "width:90px");
     sizeIn.type = "range"; sizeIn.min = "1"; sizeIn.max = "10"; sizeIn.step = "0.5";
-    sizeIn.value = document.documentElement.dataset.kqcSize || "3";
+    sizeIn.value = document.documentElement.dataset.catSize || "3";
     const sizeVal = el("span", "min-width:24px", sizeIn.value);
     sizeIn.oninput = () => {
       sizeVal.textContent = sizeIn.value;
-      document.documentElement.dataset.kqcSize = sizeIn.value;
-      store.set("kiemqc_point_size", sizeIn.value);
+      document.documentElement.dataset.catSize = sizeIn.value;
+      store.set("cvat_toolbar_point_size", sizeIn.value);
     };
     sizeLbl.append(document.createTextNode("Cỡ điểm ×"), sizeIn, sizeVal);
     // vòng bán kính quanh tâm lidar (m), màu theo thứ tự: xanh lá < cam < đỏ (< tím)
@@ -232,9 +232,9 @@
     ringLbl.title = "Vẽ vòng bán kính quanh tâm lidar (mét, trên mặt đất). Màu theo bán kính tăng dần: xanh lá, cam, đỏ";
     const ringChk = el("input");
     ringChk.type = "checkbox";
-    ringChk.checked = store.get("kiemqc_rings") === "1";
+    ringChk.checked = store.get("cvat_toolbar_rings") === "1";
     const ringIn = el("input", "width:70px;padding:1px 4px;font:12px Arial,sans-serif;border:1px solid #cfc9ba;border-radius:4px");
-    ringIn.value = document.documentElement.dataset.kqcRadii || "30,40,50";
+    ringIn.value = document.documentElement.dataset.catRadii || "30,40,50";
     const legend = el("span", "font-weight:600");
     const COLORS = ["#2fbf71", "#ff8a3d", "#e5484d", "#8b5cf6"];
     const drawLegend = () => {
@@ -245,8 +245,8 @@
     ringIn.onchange = () => {
       const v = ringIn.value.split(",").map((s) => Number(s.trim())).filter((r) => r > 0 && r <= 500);
       ringIn.value = v.length ? v.join(",") : "30,40,50";
-      document.documentElement.dataset.kqcRadii = ringIn.value;
-      store.set("kiemqc_radii", ringIn.value);
+      document.documentElement.dataset.catRadii = ringIn.value;
+      store.set("cvat_toolbar_radii", ringIn.value);
       drawLegend();
     };
     ringIn.onclick = (e) => e.preventDefault();   // gõ vào ô không làm bật/tắt checkbox của label
@@ -261,14 +261,14 @@
     // báo trạng thái cho phần chạy trong trang; checkbox chỉ hiện khi trang đang có point cloud 3D
     const root = document.documentElement;
     const sync = () => {
-      root.dataset.kqcWhite = whiteChk.checked ? "1" : "0";
-      root.dataset.kqcRings = ringChk.checked ? "1" : "0";
+      root.dataset.catWhite = whiteChk.checked ? "1" : "0";
+      root.dataset.catRings = ringChk.checked ? "1" : "0";
     };
-    whiteChk.onchange = () => { store.set("kiemqc_white_points", whiteChk.checked ? "1" : "0"); sync(); };
-    ringChk.onchange = () => { store.set("kiemqc_rings", ringChk.checked ? "1" : "0"); sync(); };
+    whiteChk.onchange = () => { store.set("cvat_toolbar_white_points", whiteChk.checked ? "1" : "0"); sync(); };
+    ringChk.onchange = () => { store.set("cvat_toolbar_rings", ringChk.checked ? "1" : "0"); sync(); };
     sync();
     setInterval(() => {
-      const has3d = Number(root.dataset.kqcPoints) > 0;
+      const has3d = Number(root.dataset.catPoints) > 0;
       for (const l of [whiteLbl, sizeLbl, ringLbl]) l.style.display = has3d ? "flex" : "none";
     }, 500);
 

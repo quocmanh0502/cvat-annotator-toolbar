@@ -63,7 +63,7 @@ $env:BACKLOG_REPO_URL = "https://github.com/<org>/<repo>.git"
 ```powershell
 $env:PYTHONUTF8 = 1; python server/server.py
 ```
-Thấy `Server Kiểm QC: http://127.0.0.1:5055` là được (kiểm tra: mở http://127.0.0.1:5055/health).
+Thấy `Server CVAT Annotator Toolbar: http://127.0.0.1:5055` là được (kiểm tra: mở http://127.0.0.1:5055/health).
 Lần đầu bấm **Lên backlog**, Tampermonkey hỏi quyền kết nối `127.0.0.1` → chọn **Always allow**.
 
 Kiểm tra quyền push (cần GitHub CLI): `gh api repos/<org>/<repo> --jq .permissions.push` → `true`.
@@ -117,8 +117,8 @@ node tests/test_userscript.js userscript/cvat-annotator-toolbar.user.js
 | Triệu chứng | Cách xử lý |
 |---|---|
 | Không thấy thanh công cụ | bật **Allow User Scripts**; script đang bật; có `@match` đúng tên miền; Ctrl+Shift+R |
-| Thấy "Lên backlog" nhưng không có các mục 3D | trang chưa có point cloud, hoặc script chạy trễ → Ctrl+Shift+R. Console (F12): `__kqcApplyWhite(true)` > 0 là đã bắt được scene |
-| Cỡ điểm không đổi | Console phải có dòng `[kiem-qc] đã patch shader điểm`; không có thì tải lại trang |
+| Thấy "Lên backlog" nhưng không có các mục 3D | trang chưa có point cloud, hoặc script chạy trễ → Ctrl+Shift+R. Console (F12): `__catApplyWhite(true)` > 0 là đã bắt được scene |
+| Cỡ điểm không đổi | Console phải có dòng `[cvat-toolbar] đã patch shader điểm`; không có thì tải lại trang |
 | "không gọi được server" | chưa chạy `python server/server.py`, hoặc chưa cho phép Tampermonkey kết nối `127.0.0.1` |
 | "OpenAI từ chối (... expired_secret_key)" | key hết hạn/bị thu hồi: tạo key mới, đặt lại `OPENAI_API_KEY`, chạy lại server |
 | "push thất bại" | tài khoản git trên máy không có quyền push vào repo team |
@@ -129,5 +129,5 @@ node tests/test_userscript.js userscript/cvat-annotator-toolbar.user.js
 - **Điểm trắng / Vòng:** three.js trong CVAT báo mỗi scene mới qua hook `__THREE_DEVTOOLS__`; script chỉ **đọc** scene,
   đổi material của đám điểm và gắn thêm vòng (con của đám điểm, không nhận click). Phần này chèn vào trang bằng `<script>`
   vì Tampermonkey (Manifest V3) chạy userscript ở "thế giới" JS tách biệt với trang.
-- **Cỡ điểm:** sửa shader điểm của three.js (`gl_PointSize = size` → `size * uKqcMul`) trước khi CVAT biên dịch.
+- **Cỡ điểm:** sửa shader điểm của three.js (`gl_PointSize = size` → `size * uCatMul`) trước khi CVAT biên dịch.
 - **Lên backlog:** userscript gọi server local bằng `GM_xmlhttpRequest` (không bị chặn mixed content khi CVAT chạy https).
