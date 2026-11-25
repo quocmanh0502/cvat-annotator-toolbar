@@ -2,6 +2,11 @@
 
 Thanh công cụ gắn vào **thanh tiêu đề CVAT** giúp người gán nhãn làm nhanh và đúng guideline hơn:
 
+![CVAT Annotator Toolbar trên job 3D: thanh công cụ ở thanh tiêu đề, point cloud trắng và 3 vòng bán kính 30/40/50 m quanh lidar](docs/screenshot.png)
+
+*Job point cloud 3D trên CVAT: thanh công cụ nằm trên thanh tiêu đề, "Điểm trắng" đang bật, ba vòng bán kính
+**30 m** (xanh lá), **40 m** (cam), **50 m** (đỏ) quanh tâm lidar giúp biết object nào nằm trong giới hạn cần vẽ.*
+
 | Mục | Khi nào hiện | Làm gì | Cần server? |
 |---|---|---|---|
 | ☑ **Điểm trắng** | trang có point cloud 3D | tắt màu riêng từng điểm (`vertexColors`), tô điểm `#FFFFFF`; bỏ tick trả lại màu gốc | không |
@@ -96,6 +101,7 @@ server/server.py                            # server local cho "Lên backlog" (1
 server/backlog.py                           # soạn (OpenAI) + kiểm tra + git pull/commit/push
 templates/problem-backlog.md                # mẫu, chỉ dùng khi repo team còn trống
 tests/test_userscript.js                    # tự kiểm userscript với three.js / WebGL giả
+docs/screenshot.png                         # ảnh minh hoạ trong README
 work/                                       # không commit: bản clone repo team
 ```
 
