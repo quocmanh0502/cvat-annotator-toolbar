@@ -2,7 +2,7 @@
 
 Thanh công cụ gắn vào **thanh tiêu đề CVAT** giúp người gán nhãn làm nhanh và đúng guideline hơn:
 
-![CVAT Annotator Toolbar trên job 3D: thanh công cụ ở thanh tiêu đề, point cloud trắng và 3 vòng bán kính 30/40/50 m quanh lidar](docs/screenshot.png)
+![CVAT Annotator Toolbar trên job 3D: thanh công cụ ở thanh tiêu đề (Điểm trắng, Cỡ điểm, Vòng, Khoá chọn, Hướng cuboid, Lên backlog), point cloud trắng và bảng Hướng cuboid](docs/screenshot.png)
 
 *Job point cloud 3D trên CVAT: thanh công cụ nằm trên thanh tiêu đề, "Điểm trắng" đang bật, ba vòng bán kính
 **30 m** (xanh lá), **40 m** (cam), **50 m** (đỏ) quanh tâm lidar giúp biết object nào nằm trong giới hạn cần vẽ.*
@@ -12,6 +12,7 @@ Thanh công cụ gắn vào **thanh tiêu đề CVAT** giúp người gán nhãn
 | **Điểm trắng** (chip) | trang có point cloud 3D | tắt màu riêng từng điểm (`vertexColors`), tô điểm `#FFFFFF`; tắt chip trả lại màu gốc | không |
 | **Cỡ điểm ×** | trang có point cloud 3D | phóng to điểm 1–10 lần (1 = cỡ gốc của CVAT) | không |
 | **Vòng** (chip) + ô `30,40,50` | trang có point cloud 3D | vẽ vòng bán kính quanh tâm lidar trên mặt đất (xanh lá < cam < đỏ) để vẽ đúng giới hạn khoảng cách | không |
+| **Khoá chọn** (chip) | job 3D (bật sẵn) | rê chuột qua box khác (trên đường sang Top/Side/Front) **không làm đổi** box đang chọn; đổi box = click, bỏ chọn = click chỗ trống, hoặc chọn ở thanh bên | không |
 | **Hướng cuboid** (chip) | job 3D (bật sẵn) | bảng nổi "🧭 Hướng cuboid": đổi hướng đầu cuboid (xoay 180° / ±90°) mà **giữ nguyên khung**; cả track hoặc chỉ frame đang xem; nút **⇄ đổi Shape ↔ Track** | không |
 | **Lên backlog** | luôn | viết tự do → AI soạn theo mẫu của team → kiểm tra → ghi vào `problem-backlog-tuan-N.md` và push lên repo team | **có** |
 
@@ -126,7 +127,19 @@ node tests/test_userscript.js userscript/cvat-annotator-toolbar.user.js
 | "push thất bại" | tài khoản git trên máy không có quyền push vào repo team |
 | Vòng bán kính lệch | point cloud phải ở hệ toạ độ lidar (tâm = 0,0,0); bán kính theo đơn vị của file (thường là mét) |
 
-## 7. Hướng cuboid
+## 7. Khoá chọn
+
+**Pain point:** bấm vào một box để sửa, rồi đưa chuột sang khung Top/Side/Front — trên đường đi lỡ rê qua box khác thì
+CVAT tự chọn box đó, tới nơi thì các khung đang hiện box khác chứ không phải box mình muốn.
+
+**Cách tool xử lý:** CVAT phát sự kiện `canvas.selected` cả khi **rê chuột** lẫn khi **click**. Khi chip **Khoá chọn** bật,
+tool chỉ cho qua sự kiện phát ra **ngay sau một cú click** (< 400 ms); sự kiện do rê chuột bị chặn trước khi tới giao diện CVAT.
+
+- Chọn box: **click** vào box. Bỏ chọn: **click chỗ trống**. Chọn ở **thanh bên** vẫn dùng như thường.
+- Rê chuột đi đâu cũng không đổi box đang chọn (kể cả rê ra chỗ trống).
+- Không sửa dữ liệu. Tắt chip là CVAT trở lại cách chọn-khi-rê như cũ.
+
+## 8. Hướng cuboid
 
 Tích hợp từ userscript *CVAT 3D Cuboid Orientation Fix* v1.2.0 (giữ nguyên logic). Dùng khi cuboid vẽ đúng khung nhưng
 **đầu xe (trục x, mũi tên đỏ) chĩa sai phía**.
@@ -150,7 +163,7 @@ Tích hợp từ userscript *CVAT 3D Cuboid Orientation Fix* v1.2.0 (giữ nguy�
 
 Tắt chip **Hướng cuboid** trên thanh công cụ để ẩn bảng và tắt phím tắt. Đã cài bản userscript riêng thì chỉ một bản chạy (không chạy 2 lần).
 
-## 8. Cách hoạt động (cho người muốn sửa)
+## 9. Cách hoạt động (cho người muốn sửa)
 
 - **Điểm trắng / Vòng:** three.js trong CVAT báo mỗi scene mới qua hook `__THREE_DEVTOOLS__`; script chỉ **đọc** scene,
   đổi material của đám điểm và gắn thêm vòng (con của đám điểm, không nhận click). Phần này chèn vào trang bằng `<script>`

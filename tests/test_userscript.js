@@ -19,7 +19,8 @@ class FakeGL {
   uniform1f(loc, v) { glLog.uniforms.push([loc.name, v]); }
 }
 FakeGL.prototype.POINTS = 0;
-const page = { EventTarget, WebGLRenderingContext: FakeGL };   // "thế giới" của trang
+// "thế giới" của trang: window là EventTarget thật để thử chặn sự kiện "canvas.selected"
+const page = Object.assign(new EventTarget(), { EventTarget, WebGLRenderingContext: FakeGL });
 const root = { dataset: {} };                        // <html>, dùng chung giữa hai thế giới
 let bodyChildren = [];
 const doc = {
@@ -56,6 +57,22 @@ assert.ok(injected.includes("data-cuboid-orient") && injected.includes("findStor
 assert.ok(pageErrors.length === 1 && pageErrors[0].includes("Hướng cuboid không khởi động được"),
   "trang giả thiếu DOM thật -> Hướng cuboid báo lỗi gọn, không văng ra ngoài: " + pageErrors.join(" | "));
 assert.strictEqual(root.dataset.catOrient, "1", "Hướng cuboid mặc định bật");
+
+// ---- Khoá chọn: chặn "canvas.selected" do rê chuột, cho qua khi click; listener của CVAT đăng ký SAU bộ lọc
+assert.strictEqual(root.dataset.catLock, "1", "Khoá chọn mặc định bật");
+let cvatSelected = [];
+page.addEventListener("canvas.selected", (e) => cvatSelected.push(e.detail.clientID));     // giao diện CVAT
+const hover = (id) => page.dispatchEvent(new CustomEvent("canvas.selected", { cancelable: true, detail: { clientID: id } }));
+const clickCanvas = () => { page.tagName = "CANVAS"; page.dispatchEvent(new Event("click")); delete page.tagName; };
+hover(16);
+hover(null);                                                   // rê ra chỗ trống cũng không bỏ chọn
+assert.deepStrictEqual(cvatSelected, [], "rê chuột qua box khác: CVAT KHÔNG đổi box đang chọn");
+assert.strictEqual(root.dataset.catLockBlocked, "2");
+clickCanvas(); hover(16);                                      // CVAT phát ngay trong lúc xử lý click
+assert.deepStrictEqual(cvatSelected, [16], "click vào box: vẫn chọn được");
+root.dataset.catLock = "0"; hover(17);
+assert.deepStrictEqual(cvatSelected, [16, 17], "tắt Khoá chọn: CVAT hoạt động như cũ");
+root.dataset.catLock = "1";
 // Toán xoay của bản gốc: 180° giữ L/W, ±90° đổi chỗ L/W, tâm và H giữ nguyên
 const rotatedSrc = injected.match(/function rotated\(points, delta, wrap\) \{[\s\S]*?\n  \}/)[0];
 const normSrc = injected.match(/const normAngle = [^\n]*/)[0];
@@ -242,5 +259,5 @@ assert.strictEqual(pts.children.length, 0, "tắt -> xoá vòng");
   r = await run(objs, 5, 7, { failPut: true });
   assert.ok(objs.has(7) && r.env.msgs[0].startsWith("ERR Lỗi đổi loại: server từ chối"), "put lỗi: shape cũ còn nguyên");
 
-  console.log("test OK: Điểm trắng + Cỡ điểm + Vòng bán kính + Hướng cuboid + Đổi Shape↔Track (track kéo dài / shape nội suy, từ chối, an toàn khi lỗi)");
+  console.log("test OK: Điểm trắng + Cỡ điểm + Vòng bán kính + Khoá chọn + Hướng cuboid + Đổi Shape↔Track (track kéo dài / shape nội suy, từ chối, an toàn khi lỗi)");
 })().catch((e) => { console.error(e); process.exit(1); });

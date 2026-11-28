@@ -204,6 +204,19 @@ select.cat-input option { background:var(--cat-surface); }
     if (window.WebGLRenderingContext) patchGL(window.WebGLRenderingContext.prototype);
     if (window.WebGL2RenderingContext) patchGL(window.WebGL2RenderingContext.prototype);
 
+    // Khoá chọn: canvas3d của CVAT phát "canvas.selected" ở 2 chỗ — khi RÊ CHUỘT (vòng lặp vẽ dò vật dưới con trỏ) và khi
+    // CLICK (ngay trong lúc xử lý click). Rê chuột sang Top/Side/Front dễ đi ngang box khác -> đổi box đang chọn ngoài ý muốn.
+    // Bật data-cat-lock="1": chỉ cho qua "canvas.selected" ngay sau một cú click (< 400 ms); loại do rê chuột bị chặn ở pha
+    // capture của window, TRƯỚC listener của giao diện CVAT. Chọn ở thanh bên không đi qua sự kiện này nên không ảnh hưởng.
+    let clickAt = -1e9;
+    window.addEventListener("click", (e) => { if (e.target && e.target.tagName === "CANVAS") clickAt = performance.now(); }, true);
+    window.addEventListener("canvas.selected", (e) => {
+      if (root.dataset.catLock !== "1") return;
+      if (performance.now() - clickAt < 400) return;          // chọn bằng click: cho qua
+      e.stopImmediatePropagation();                            // do rê chuột: giữ nguyên box đang chọn
+      root.dataset.catLockBlocked = String((Number(root.dataset.catLockBlocked) || 0) + 1);
+    }, true);
+
     // CVAT tạo đám điểm mới mỗi lần đổi frame -> áp lại định kỳ; đọc cỡ điểm mới nhất từ thanh trượt
     setInterval(() => {
       mul = parseFloat(root.dataset.catSize) || 1;
@@ -700,6 +713,7 @@ select.cat-input option { background:var(--cat-surface); }
   }
 
   try { document.documentElement.dataset.catOrient = localStorage.getItem("cvat_toolbar_orient") || "1"; } catch (e) { document.documentElement.dataset.catOrient = "1"; }
+  try { document.documentElement.dataset.catLock = localStorage.getItem("cvat_toolbar_lock") || "1"; } catch (e) { document.documentElement.dataset.catLock = "1"; }
   const s = document.createElement("script");
   s.textContent = `(${pageMain.toString()})();\n(${orientMain.toString()})();`;
   (document.head || document.documentElement).appendChild(s);   // chạy ngay, trước bundle của CVAT (@run-at document-start)
@@ -839,7 +853,12 @@ select.cat-input option { background:var(--cat-surface); }
       root.dataset.catOrient !== "0",
       (on) => { root.dataset.catOrient = on ? "1" : "0"; store.set("cvat_toolbar_orient", root.dataset.catOrient); });
 
-    g3d.append(whiteChip, el("span", "cat-sep"), size, el("span", "cat-sep"), ring, el("span", "cat-sep"), orientChip);
+    // khoá chọn: rê chuột qua box khác (trên đường sang Top/Side/Front) không đổi box đang chọn; đổi box = click
+    const lockChip = chip("Khoá chọn", "Chỉ đổi box đang chọn khi CLICK. Rê chuột qua box khác (trên đường sang Top/Side/Front) không làm đổi. Đổi box: click vào box khác, click chỗ trống để bỏ chọn, hoặc chọn ở thanh bên",
+      root.dataset.catLock === "1",
+      (on) => { root.dataset.catLock = on ? "1" : "0"; store.set("cvat_toolbar_lock", root.dataset.catLock); });
+
+    g3d.append(whiteChip, el("span", "cat-sep"), size, el("span", "cat-sep"), ring, el("span", "cat-sep"), lockChip, orientChip);
     const blBtn = el("button", "cat-btn cat-btn--primary", "Lên backlog");
     blBtn.type = "button";
     blBtn.title = "Ghi một vấn đề vào problem backlog của team (AI soạn theo mẫu)";
