@@ -9,12 +9,14 @@ Thanh công cụ gắn vào **thanh tiêu đề CVAT** giúp người gán nhãn
 
 | Mục | Khi nào hiện | Làm gì | Cần server? |
 |---|---|---|---|
-| ☑ **Điểm trắng** | trang có point cloud 3D | tắt màu riêng từng điểm (`vertexColors`), tô điểm `#FFFFFF`; bỏ tick trả lại màu gốc | không |
+| **Điểm trắng** (chip) | trang có point cloud 3D | tắt màu riêng từng điểm (`vertexColors`), tô điểm `#FFFFFF`; tắt chip trả lại màu gốc | không |
 | **Cỡ điểm ×** | trang có point cloud 3D | phóng to điểm 1–10 lần (1 = cỡ gốc của CVAT) | không |
-| ☑ **Vòng (m)** `30,40,50` | trang có point cloud 3D | vẽ vòng bán kính quanh tâm lidar trên mặt đất (xanh lá < cam < đỏ) để vẽ đúng giới hạn khoảng cách | không |
+| **Vòng** (chip) + ô `30,40,50` | trang có point cloud 3D | vẽ vòng bán kính quanh tâm lidar trên mặt đất (xanh lá < cam < đỏ) để vẽ đúng giới hạn khoảng cách | không |
+| **Hướng cuboid** (chip) | job 3D (bật sẵn) | bảng nổi "🧭 Hướng cuboid": đổi hướng đầu cuboid (xoay 180° / ±90°) mà **giữ nguyên khung**; cả track hoặc chỉ frame đang xem; nút **⇄ đổi Shape ↔ Track** | không |
 | **Lên backlog** | luôn | viết tự do → AI soạn theo mẫu của team → kiểm tra → ghi vào `problem-backlog-tuan-N.md` và push lên repo team | **có** |
 
 Ba mục đầu chạy hoàn toàn trong trình duyệt và **chỉ đổi cách hiển thị trên máy bạn**: không sửa dữ liệu, annotation hay server CVAT.
+**Hướng cuboid thì SỬA annotation** (góc yaw, đổi chỗ L/W khi xoay 90°) — xong nhớ **Ctrl+S** để lưu, **Ctrl+Z** để hoàn tác.
 Đã chạy trên CVAT 2.76 (cvat.edufun.ai) và kiểm theo mã CVAT 2.82.
 
 ---
@@ -29,7 +31,7 @@ Ba mục đầu chạy hoàn toàn trong trình duyệt và **chỉ đổi cách
    ```js
    // @match        https://cvat.ten-cong-ty.com/*
    ```
-5. Mở một job 3D và tải lại bằng **Ctrl+Shift+R**. Thanh công cụ nằm trên thanh tiêu đề CVAT, cạnh icon GitHub.
+5. Mở một job 3D và tải lại bằng **Ctrl+Shift+R**. Thanh công cụ (nền tối) nằm trên thanh tiêu đề CVAT, cạnh icon GitHub; bấm vào chip để bật/tắt (sáng xanh = đang bật).
 
 > Script cần chạy **trước khi CVAT tải** (`@run-at document-start`) để bắt được scene 3D và shader điểm.
 > Mở job mà chưa thấy các mục 3D thì tải lại trang.
@@ -124,10 +126,36 @@ node tests/test_userscript.js userscript/cvat-annotator-toolbar.user.js
 | "push thất bại" | tài khoản git trên máy không có quyền push vào repo team |
 | Vòng bán kính lệch | point cloud phải ở hệ toạ độ lidar (tâm = 0,0,0); bán kính theo đơn vị của file (thường là mét) |
 
-## 7. Cách hoạt động (cho người muốn sửa)
+## 7. Hướng cuboid
+
+Tích hợp từ userscript *CVAT 3D Cuboid Orientation Fix* v1.2.0 (giữ nguyên logic). Dùng khi cuboid vẽ đúng khung nhưng
+**đầu xe (trục x, mũi tên đỏ) chĩa sai phía**.
+
+1. Chọn một cuboid trong job 3D. Bảng **🧭 Hướng cuboid** (góc phải dưới, kéo tiêu đề để dời, `▁` thu gọn, `⟳` xoay hình
+   cho giống view Top) vẽ cuboid nhìn từ trên xuống cùng các điểm quanh nó: **đỏ = đầu (x) · xanh lá = bên trái (y) · ⊙ xanh biển = z lên**.
+2. Rê chuột lên hình: trục **sau khi xoay** hiện đậm ("Đầu mới"). **Bấm vào phía muốn làm đầu**, hoặc dùng nút / phím:
+   **Alt+R** 180° · **Alt+T** +90° · **Alt+Shift+T** −90°.
+3. Tâm, đáy và chiều cao giữ nguyên; xoay 90° thì L và W đổi chỗ nên khung vẫn y như cũ.
+4. **Track: xoay cả mọi keyframe** (bật sẵn): xoay mọi keyframe của track (bỏ qua keyframe outside / đang khoá). Tắt: chỉ frame đang xem.
+5. **Ctrl+Z** hoàn tác (mỗi keyframe một bước) · **Ctrl+S** để lưu lên server.
+
+**⇄ Đổi loại Shape ↔ Track** (nút cuối bảng, dùng khi lỡ vẽ sai loại):
+- **Shape → Track:** tạo track có keyframe tại frame đang xem; track **kéo dài qua các frame sau** (đứng yên ở vị trí này
+  tới cuối job) như track CVAT bình thường. Tua các frame sau để **chỉnh khung** (mỗi lần chỉnh thành keyframe, CVAT nội suy ở giữa)
+  và **đặt outside** ở frame vật ra khỏi tầm nhìn — quên chỉnh thì các frame sau sẽ sai khung.
+- **Track → Shape:** tạo shape ở **frame đang xem** từ vị trí nội suy của track tại frame đó, rồi xoá **cả track**
+  (các frame khác của track mất theo — chỉ dùng khi track là vẽ nhầm).
+- Giữ nhãn, thuộc tính, vị trí, góc, kích thước; object mới có **ID mới**. Tạo object mới trước, xoá cũ sau (lỗi giữa chừng không mất dữ liệu).
+- Từ chối khi cuboid đang khoá hoặc track đang outside ở frame này. **Ctrl+Z** hoàn tác (vài bước) · **Ctrl+S** để lưu.
+
+Tắt chip **Hướng cuboid** trên thanh công cụ để ẩn bảng và tắt phím tắt. Đã cài bản userscript riêng thì chỉ một bản chạy (không chạy 2 lần).
+
+## 8. Cách hoạt động (cho người muốn sửa)
 
 - **Điểm trắng / Vòng:** three.js trong CVAT báo mỗi scene mới qua hook `__THREE_DEVTOOLS__`; script chỉ **đọc** scene,
   đổi material của đám điểm và gắn thêm vòng (con của đám điểm, không nhận click). Phần này chèn vào trang bằng `<script>`
   vì Tampermonkey (Manifest V3) chạy userscript ở "thế giới" JS tách biệt với trang.
 - **Cỡ điểm:** sửa shader điểm của three.js (`gl_PointSize = size` → `size * uCatMul`) trước khi CVAT biên dịch.
+- **Hướng cuboid:** tìm store Redux của CVAT qua React fiber trên `#root`, đọc cuboid đang chọn, gán `points` mới rồi
+  `save()` và dispatch `UPDATE_ANNOTATIONS_SUCCESS` để giao diện cập nhật; cũng được chèn vào trang bằng `<script>`.
 - **Lên backlog:** userscript gọi server local bằng `GM_xmlhttpRequest` (không bị chặn mixed content khi CVAT chạy https).

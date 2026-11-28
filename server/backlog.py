@@ -68,7 +68,7 @@ def target_file() -> str:
 
 
 def ensure_repo():
-    """Clone repo team (lần đầu) rồi pull; repo trống thì khởi tạo problem-backlog.md từ mẫu của lab."""
+    """Clone repo team (lần đầu) rồi pull; repo trống thì khởi tạo problem-backlog.md từ templates/problem-backlog.md."""
     if not (REPO_DIR / ".git").exists():
         REPO_DIR.parent.mkdir(parents=True, exist_ok=True)
         r = subprocess.run(["git", "clone", REPO_URL, str(REPO_DIR)], capture_output=True, text=True, encoding="utf-8")
